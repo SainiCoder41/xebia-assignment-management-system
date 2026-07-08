@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Modal } from '../../components/ui/Modal';
 import { Input, Textarea, Select } from '../../components/ui/Input';
+import { EmptyState } from '../../components/shared/EmptyState';
 
 // Types for Course Catalog Tree
 interface Content {

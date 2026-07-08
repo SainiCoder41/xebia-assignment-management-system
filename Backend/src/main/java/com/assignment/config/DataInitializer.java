@@ -2,8 +2,12 @@ package com.assignment.config;
 
 import com.assignment.entity.Subject;
 import com.assignment.entity.Teacher;
+import com.assignment.entity.Student;
+import com.assignment.enums.Role;
 import com.assignment.repository.SubjectRepository;
 import com.assignment.repository.TeacherRepository;
+import com.assignment.repository.StudentRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
@@ -19,15 +23,37 @@ public class DataInitializer implements CommandLineRunner {
 
     private final SubjectRepository subjectRepository;
     private final TeacherRepository teacherRepository;
+    private final StudentRepository studentRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
     public void run(String... args) throws Exception {
         Optional<Teacher> teacherOpt = teacherRepository.findByEmail("teacher@example.com");
+        Teacher teacher;
         if (teacherOpt.isEmpty()) {
-            return;
+            teacher = Teacher.builder()
+                    .fullName("Seed Teacher")
+                    .email("teacher@example.com")
+                    .password(passwordEncoder.encode("Password@123"))
+                    .role(Role.TEACHER)
+                    .build();
+            teacher = teacherRepository.save(teacher);
+        } else {
+            teacher = teacherOpt.get();
         }
-        Teacher teacher = teacherOpt.get();
+
+        // Create a seed student if not present
+        Optional<Student> studentOpt = studentRepository.findByEmail("student@example.com");
+        if (studentOpt.isEmpty()) {
+            Student student = Student.builder()
+                    .fullName("Seed Student")
+                    .email("student@example.com")
+                    .password(passwordEncoder.encode("Password@123"))
+                    .role(Role.STUDENT)
+                    .build();
+            studentRepository.save(student);
+        }
 
         List<Subject> subjectsToSeed = List.of(
                 Subject.builder().subjectCode("CS301").subjectName("Database Management System").semester("Semester 5").department("Computer Science").build(),

@@ -245,8 +245,10 @@ export const StudentQuizzes: React.FC = () => {
       {!loading && quizzes.length > 0 && (
         <div className="mt-6">
           <Pagination
-            currentPage={page}
+            page={page}
             totalPages={pagination.totalPages}
+            total={pagination.total}
+            limit={pagination.limit}
             onPageChange={setPage}
           />
         </div>

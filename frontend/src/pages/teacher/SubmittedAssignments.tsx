@@ -123,7 +123,11 @@ export const SubmittedAssignments: React.FC = () => {
   };
 
   const handleGrade = async () => {
-    if (!gradeModal || marks === '') {
+    if (!gradeModal || gradeModal.status === 'pending') {
+      toast.error('Cannot grade a student who has not submitted yet.');
+      return;
+    }
+    if (marks === '') {
       toast.error('Please enter marks.');
       return;
     }
@@ -331,11 +335,11 @@ export const SubmittedAssignments: React.FC = () => {
     if (!viewingQuizSub?.quizAnswers) return {};
     try {
       const parsed = JSON.parse(viewingQuizSub.quizAnswers);
-      const map: Record<number, string> = {};
+      const map: Record<string, string> = {};
       if (Array.isArray(parsed)) {
         parsed.forEach((item: any) => {
-          if (item.questionId !== undefined) {
-            map[item.questionId] = item.selectedAnswer;
+          if (item.questionId !== undefined && item.questionId !== null) {
+            map[String(item.questionId)] = item.selectedOption ?? item.selectedAnswer ?? '';
           }
         });
       }
@@ -705,89 +709,32 @@ export const SubmittedAssignments: React.FC = () => {
                       return (
                         <div
                           key={sub.id}
-                          className="bg-white dark:bg-[#1E293B] border border-[var(--brand-border)] rounded-2xl p-5 hover:shadow-md transition-all duration-200 relative group flex flex-col md:flex-row gap-5 justify-between items-start md:items-center"
+                          className="bg-white dark:bg-[#1E293B] border border-[var(--brand-border)] rounded-2xl p-5 hover:shadow-md transition-all duration-200 relative group space-y-4"
                         >
-                          {/* Student identity details */}
-                          <div className="flex items-center gap-4 min-w-0">
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#6C1D5F] to-[#01AC9F] flex items-center justify-center text-white text-sm font-black shadow-inner shrink-0">
-                              {initials}
-                            </div>
-                            <div className="min-w-0 space-y-1">
-                              <h4 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
-                                {sub.student?.name}
-                              </h4>
-                              <p className="text-xs text-[var(--text-secondary)] font-mono">
-                                Enrollment: {sub.student?.enrollmentNumber}
-                              </p>
-                              <div className="flex flex-wrap gap-2 text-[10px] text-[var(--text-secondary)] font-medium">
-                                <span>Batch: {sub.student?.batchName || 'General Class'}</span>
-                                <span>•</span>
-                                <span>Semester: Semester 3</span>
+                          {/* Top Row: Student profile & Status Badge */}
+                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-[var(--brand-border)]">
+                            <div className="flex items-center gap-4 min-w-0">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6C1D5F] to-[#01AC9F] flex items-center justify-center text-white text-xs font-black shadow-inner shrink-0">
+                                {initials}
                               </div>
-                            </div>
-                          </div>
-
-                          {/* Submission Details */}
-                          <div className="flex-1 md:px-4 space-y-2.5 w-full">
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                              {/* Submission Type */}
-                              <div className="bg-slate-50 dark:bg-slate-800/40 p-2 rounded-xl border border-[var(--brand-border)]">
-                                <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Type</span>
-                                <span className={`text-xs font-bold ${
-                                  selectedAssignment.assignmentType === 'QUIZ' ? 'text-emerald-600 dark:text-teal-400' : 'text-purple-600 dark:text-purple-400'
-                                }`}>
-                                  {selectedAssignment.assignmentType === 'QUIZ' ? 'Quiz' : 'Assignment'}
-                                </span>
-                              </div>
-
-                              {/* Title / Subject */}
-                              <div className="bg-slate-50 dark:bg-slate-800/40 p-2 rounded-xl border border-[var(--brand-border)] min-w-0">
-                                <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Title & Subject</span>
-                                <span className="text-xs text-[var(--text-primary)] font-medium truncate block" title={selectedAssignment.title}>
-                                  {selectedAssignment.title} ({selectedAssignment.subject})
-                                </span>
-                              </div>
-
-                              {/* Submission date & time */}
-                              <div className="bg-slate-50 dark:bg-slate-800/40 p-2 rounded-xl border border-[var(--brand-border)]">
-                                <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Submitted</span>
-                                <span className="text-xs text-[var(--text-primary)] font-medium">
-                                  {isPending ? 'Not submitted yet' : formatDateTime(sub.submittedAt)}
-                                </span>
-                              </div>
-
-                              {/* Marks / Score */}
-                              <div className="bg-slate-50 dark:bg-slate-800/40 p-2 rounded-xl border border-[var(--brand-border)]">
-                                <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Marks</span>
-                                <span className="text-xs font-bold text-[#6C1D5F] dark:text-purple-300">
-                                  {sub.marks !== null && sub.marks !== undefined ? `${sub.marks} / ${selectedAssignment.maxMarks}` : 'Not Graded'}
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Remarks display if exists */}
-                            {!isPending && (sub.feedback || isReviewed) && (
-                              <div className="p-2.5 bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800 rounded-xl text-xs">
-                                <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block mb-0.5">Remarks</span>
-                                <p className="text-[var(--text-primary)] italic">
-                                  {sub.feedback || 'No comments written.'}
+                              <div className="min-w-0">
+                                <h4 className="text-sm font-bold text-[var(--text-primary)] truncate">
+                                  {sub.student?.name}
+                                </h4>
+                                <p className="text-[11px] text-[var(--text-secondary)] font-mono mt-0.5">
+                                  Enrollment: {sub.student?.enrollmentNumber}
                                 </p>
                               </div>
-                            )}
-                          </div>
+                            </div>
 
-                          {/* Submission Status & Action Buttons */}
-                          <div className="flex flex-row md:flex-col items-center md:items-end justify-between md:justify-center gap-3 shrink-0 w-full md:w-auto pt-3 md:pt-0 border-t md:border-t-0 border-[var(--brand-border)]">
-                            
-                            {/* Color Coded Status Badges */}
-                            <div>
+                            <div className="flex items-center gap-2">
                               {isPending && (
                                 <span className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-amber-100 dark:bg-amber-950/20 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30">
                                   Pending
                                 </span>
                               )}
                               {!isPending && isLate && (
-                                <span className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-rose-100 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/30 mr-1.5">
+                                <span className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-rose-100 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/30">
                                   Late Submission
                                 </span>
                               )}
@@ -802,8 +749,61 @@ export const SubmittedAssignments: React.FC = () => {
                                 </span>
                               )}
                             </div>
+                          </div>
 
-                            {/* Buttons */}
+                          {/* Middle Row: Full-width Details Grid */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            {/* Submission Type */}
+                            <div className="bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-[var(--brand-border)]">
+                              <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Type</span>
+                              <span className={`text-[11px] font-bold ${
+                                selectedAssignment.assignmentType === 'QUIZ' ? 'text-emerald-600 dark:text-teal-400' : 'text-purple-600 dark:text-purple-400'
+                              }`}>
+                                {selectedAssignment.assignmentType === 'QUIZ' ? 'Quiz' : 'Assignment'}
+                              </span>
+                            </div>
+
+                            {/* Title / Subject */}
+                            <div className="bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-[var(--brand-border)] min-w-0">
+                              <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Title & Subject</span>
+                              <span className="text-[11px] text-[var(--text-primary)] font-medium truncate block" title={selectedAssignment.title}>
+                                {selectedAssignment.title} ({selectedAssignment.subject})
+                              </span>
+                            </div>
+
+                            {/* Submission date & time */}
+                            <div className="bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-[var(--brand-border)]">
+                              <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Submitted</span>
+                              <span className="text-[11px] text-[var(--text-primary)] font-medium truncate block">
+                                {isPending ? 'Not submitted yet' : formatDateTime(sub.submittedAt)}
+                              </span>
+                            </div>
+
+                            {/* Marks / Score */}
+                            <div className="bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-xl border border-[var(--brand-border)]">
+                              <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block">Marks</span>
+                              <span className="text-[11px] font-bold text-[#6C1D5F] dark:text-purple-300">
+                                {sub.marks !== null && sub.marks !== undefined ? `${sub.marks} / ${selectedAssignment.maxMarks}` : 'Not Graded'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Remarks display if exists */}
+                          {!isPending && (sub.feedback || isReviewed) && (
+                            <div className="p-2.5 bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800 rounded-xl text-xs">
+                              <span className="text-[9px] uppercase font-bold tracking-wider text-[var(--text-secondary)] block mb-0.5">Remarks</span>
+                              <p className="text-[var(--text-primary)] italic">
+                                {sub.feedback || 'No comments written.'}
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Action Buttons Row */}
+                          <div className="flex justify-between items-center pt-2 border-t border-[var(--brand-border)]">
+                            <div className="text-[10px] text-[var(--text-secondary)] font-medium">
+                              <span>Batch: {sub.student?.batchName || 'General Class'}</span>
+                            </div>
+                            
                             <div className="flex items-center gap-2">
                               {!isPending && sub.fileName === 'QUIZ_SUBMISSION' && (
                                 <button
@@ -844,8 +844,9 @@ export const SubmittedAssignments: React.FC = () => {
                                 size="sm"
                                 onClick={() => openGradeModal(sub)}
                                 icon={isReviewed ? <CheckCircle2 size={13} /> : <Star size={13} />}
+                                disabled={isPending}
                               >
-                                {isReviewed ? 'Edit Marks' : 'Grade'}
+                                {isPending ? 'Awaiting Submit' : isReviewed ? 'Edit Marks' : 'Grade'}
                               </Button>
                             </div>
                           </div>

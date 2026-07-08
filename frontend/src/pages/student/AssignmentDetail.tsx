@@ -27,7 +27,7 @@ export const AssignmentDetail: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Quiz State
-  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
   const fetchAssignment = useCallback(async () => {
     if (!id) return;
@@ -86,7 +86,7 @@ export const AssignmentDetail: React.FC = () => {
     if (!assignment) return;
     
     // Check if they answered everything
-    const unanswered = assignment.questions?.filter(q => !answers[q.id!]);
+    const unanswered = assignment.questions?.filter(q => !answers[q.id ?? '']);
     if (unanswered && unanswered.length > 0) {
       const confirm = window.confirm(`You have not answered ${unanswered.length} questions. Are you sure you want to submit?`);
       if (!confirm) return;
@@ -99,7 +99,7 @@ export const AssignmentDetail: React.FC = () => {
     try {
       const quizAnswersList = assignment.questions?.map(q => ({
         questionId: q.id,
-        selectedOption: answers[q.id!] || ''
+        selectedOption: answers[q.id ?? ''] || ''
       })) || [];
       
       await studentService.submitAssignment(assignment.id, {
@@ -122,9 +122,11 @@ export const AssignmentDetail: React.FC = () => {
     if (!assignment?.submission?.quizAnswers) return {};
     try {
       const list = JSON.parse(assignment.submission.quizAnswers);
-      const m: Record<number, string> = {};
+      const m: Record<string, string> = {};
       list.forEach((ans: any) => {
-        if (ans.questionId) m[ans.questionId] = ans.selectedOption;
+        if (ans.questionId !== undefined && ans.questionId !== null) {
+          m[String(ans.questionId)] = ans.selectedOption;
+        }
       });
       return m;
     } catch {

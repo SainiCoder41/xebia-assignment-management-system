@@ -37,7 +37,7 @@ export const TeacherAssignments: React.FC = () => {
       if (subjectFilter) params.subject = subjectFilter;
       if (statusFilter) params.status = statusFilter;
       const res = await teacherService.getAssignments(params);
-      const standardList = res.assignments.filter((a) => a.assignmentType !== 'QUIZ');
+      const standardList = res.assignments.filter((a: Assignment) => a.assignmentType !== 'QUIZ');
       setAssignments(standardList);
       setPagination({
         ...res.pagination,

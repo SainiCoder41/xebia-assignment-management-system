@@ -45,6 +45,8 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final com.assignment.repository.QuestionRepository questionRepository;
     private final com.assignment.mapper.QuestionMapper questionMapper;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final com.assignment.service.ExcelImportService excelImportService;
+    private final com.assignment.service.ExcelExportService excelExportService;
 
     private Teacher getTeacher(String email) {
         Teacher teacher = teacherRepository.findByEmail(email)
@@ -339,4 +341,106 @@ public class AssignmentServiceImpl implements AssignmentService {
             throw new BadRequestException("Failed to parse Excel file: " + e.getMessage());
         }
     }
+
+    @Override
+    @Transactional
+    public AssignmentResponse importAssignment(
+            String title,
+            String description,
+            Long batchId,
+            java.time.LocalDate dueDate,
+            org.springframework.web.multipart.MultipartFile file,
+            String teacherEmail
+    ) {
+        Teacher teacher = getTeacher(teacherEmail);
+        Batch batch = batchRepository.findByIdAndTeacherId(batchId, teacher.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Batch not found or unauthorized"));
+
+        // Validate file size and type first
+        com.assignment.util.ExcelValidator.validateFile(file);
+
+        // Parse questions from file
+        List<com.assignment.dto.QuizImportDTO> importedQuestions = excelImportService.parseExcelFile(file);
+
+        // Validate questions
+        List<String> validationErrors = com.assignment.util.ExcelValidator.validateQuestions(importedQuestions);
+        if (!validationErrors.isEmpty()) {
+            throw new BadRequestException("Excel validation failed: " + String.join("; ", validationErrors));
+        }
+
+        if (importedQuestions.isEmpty()) {
+            throw new BadRequestException("Excel file contains no questions");
+        }
+
+        // Calculate total marks and passing marks (50% of total)
+        double totalMarks = importedQuestions.stream().mapToDouble(com.assignment.dto.QuizImportDTO::getMarks).sum();
+        double passingMarks = totalMarks * 0.5;
+
+        // Build Assignment
+        Assignment assignment = Assignment.builder()
+                .title(title)
+                .description(description)
+                .instructions("Imported Quiz Assignment")
+                .assignmentType(com.assignment.enums.AssignmentType.QUIZ)
+                .subject("General")
+                .topic("Quiz")
+                .batch(batch)
+                .teacher(teacher)
+                .totalMarks(totalMarks)
+                .passingMarks(passingMarks)
+                .dueDate(dueDate)
+                .dueTime(java.time.LocalTime.of(23, 59))
+                .lateSubmissionAllowed(false)
+                .maxFileSize(10485760L) // Default 10MB
+                .status(com.assignment.enums.AssignmentStatus.ACTIVE)
+                .build();
+
+        Assignment savedAssignment = assignmentRepository.save(assignment);
+
+        // Save imported questions
+        for (com.assignment.dto.QuizImportDTO qImport : importedQuestions) {
+            com.assignment.entity.Question question = com.assignment.entity.Question.builder()
+                    .assignment(savedAssignment)
+                    .questionText(qImport.getQuestionText())
+                    .optionA(qImport.getOptionA())
+                    .optionB(qImport.getOptionB())
+                    .optionC(qImport.getOptionC())
+                    .optionD(qImport.getOptionD())
+                    .correctAnswer(qImport.getCorrectAnswer().toUpperCase())
+                    .marks(qImport.getMarks())
+                    .difficulty("Medium")
+                    .questionType("MCQ")
+                    .build();
+            questionRepository.save(question);
+        }
+
+        // Initialize Redis cache
+        rebuildAssignmentStatusCache(savedAssignment.getId());
+
+        Assignment loadedAssignment = assignmentRepository.findById(savedAssignment.getId()).orElse(savedAssignment);
+        AssignmentResponse response = assignmentMapper.toResponse(loadedAssignment);
+        populateResponseCounts(response);
+        return response;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportAssignmentResults(Long assignmentId, String teacherEmail) {
+        Teacher teacher = getTeacher(teacherEmail);
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignment not found"));
+
+        if (!assignment.getTeacher().getId().equals(teacher.getId())) {
+            throw new com.assignment.exception.UnauthorizedException("Access Denied: Only the teacher who created this assignment can download the report");
+        }
+
+        // Fetch students of the batch
+        List<Student> students = studentRepository.findByBatchId(assignment.getBatch().getId());
+
+        // Fetch submissions for this assignment
+        List<Submission> submissions = submissionRepository.findByAssignmentId(assignmentId);
+
+        return excelExportService.generateAssignmentResultExcel(assignment, students, submissions);
+    }
 }
+
