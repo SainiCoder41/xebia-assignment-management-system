@@ -34,7 +34,6 @@ const teacherNav: NavItem[] = [
   { to: '/teacher/assignments', icon: <FileText size={18} />, label: 'Assignments' },
   { to: '/teacher/quizzes', icon: <HelpCircle size={18} />, label: 'Quiz' },
   { to: '/teacher/submitted', icon: <ClipboardList size={18} />, label: 'Submitted' },
-  { to: '/teacher/catalog', icon: <BookOpen size={18} />, label: 'Course Catalog' },
   { to: '/teacher/profile', icon: <User size={18} />, label: 'Profile' },
 ];
 
