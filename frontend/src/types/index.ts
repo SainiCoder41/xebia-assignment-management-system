@@ -103,6 +103,7 @@ export interface CreateAssignmentData {
   instructions?: string;
   dueDate: string;
   maxMarks: number;
+  passingMarks?: number;
   status: 'draft' | 'published';
   attachment?: File;
   batchId: string;
@@ -121,7 +122,8 @@ export interface Submission {
   submittedAt: string;
   marks?: number | null;
   feedback?: string | null;
-  status: 'submitted' | 'reviewed';
+  status: 'submitted' | 'reviewed' | 'pending';
+  quizAnswers?: string;
   student?: {
     id: string;
     name: string;
